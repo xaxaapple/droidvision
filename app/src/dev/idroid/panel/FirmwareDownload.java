@@ -369,7 +369,8 @@ final class FirmwareDownload {
             for (int i = 0; i < device.members.length; i++)
                 if (device.members[i].equals(m.name) && (onlyMember == null || onlyMember.equals(m.name))) {
                     if (m.compressedSize != device.sizes[i] || (m.method != 0 && m.method != 8))
-                        throw new Failed(m.name + " is not as expected", false);
+                        throw new Failed(m.name + " is not as expected: the archive has " + m.compressedSize + " bytes, method "
+                                + m.method + "; iDroid expects " + device.sizes[i], false);
                     plan.add(m);
                 }
             p += 46 + nameLen + extraLen + commentLen;

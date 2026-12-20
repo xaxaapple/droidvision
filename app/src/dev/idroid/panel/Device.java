@@ -84,7 +84,9 @@ enum Device {
                     + "Apple_Vision_Pro_27.2_24N120_Restore.ipsw",
             13021367807L,
             new String[] {"Firmware/all_flash/DeviceTree.n301ap.im4p", "141-17569-165.dmg.aea"},
-            new long[] {47079L, 12348030976L},
+            // The ZIP stores the tree in 47094 bytes (asoft-ios's 47079 is its size inflated; the same 15 bytes
+            // as the watch's and the iPad's). The OS image's is asoft-ios's "12.35 GB stored", unconfirmed.
+            new long[] {47094L, 12348030976L},
             new long[] {17_400_000_000L, 0L, 10_000_000L, 10_000_000L, 300_000_000L},
             40_000_000_000L, 16f / 9f, 1920);
 
