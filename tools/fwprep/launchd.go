@@ -735,6 +735,13 @@ func productName(root string) string {
 	return sv.ProductName
 }
 
+// isVision says whether the root's firmware is visionOS (SystemVersion.plist's ProductName: "visionOS",
+// or "xrOS" in the builds before the rename).
+func isVision(root string) bool {
+	n := strings.ToLower(productName(root))
+	return strings.Contains(n, "visionos") || strings.Contains(n, "xros")
+}
+
 // isWatch says whether the root's firmware is watchOS (SystemVersion.plist's ProductName).
 func isWatch(root string) bool { return productName(root) == "Watch OS" }
 

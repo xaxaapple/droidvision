@@ -840,6 +840,12 @@ func selectCodePatches(dir string) {
 	replaced.Lock()
 	replaced.uuid, replaced.words = "", map[uint64]uint32{}
 	replaced.Unlock()
+	// visionOS: its cache is laid out as none of the lists' (they are the iPhone's, the watch's and
+	// the Mac's, and fail on a cache they were not made for). It has no list of its own yet: it
+	// boots unpatched, and the rebases and rewrites that prepareCache makes are all it gets.
+	if root := rootAbove(dir); root != "" && isVision(root) {
+		return
+	}
 	f, err := os.Open(filepath.Join(dir, "dyld_shared_cache_arm64e"))
 	if err != nil {
 		return
@@ -1680,4 +1686,24 @@ func cacheCmd(args []string) error {
 		}
 	}
 	return prepareCache(dir, o, func(done, total int) { fmt.Printf("progress %d %d\n", done, total) })
+}
+
+// rootAbove finds the root (the directory with System/Library/CoreServices/SystemVersion.plist)
+// a cache directory lies in, or "" where there is none within a few levels.
+func rootAbove(dir string) string {
+	d, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	for i := 0; i < 8; i++ {
+		if _, err := os.Stat(filepath.Join(d, "System/Library/CoreServices/SystemVersion.plist")); err == nil {
+			return d
+		}
+		parent := filepath.Dir(d)
+		if parent == d {
+			break
+		}
+		d = parent
+	}
+	return ""
 }
