@@ -865,6 +865,12 @@ func selectCodePatches(dir string) {
 			}
 		}
 	}
+	// A cache none of the lists was made for (visionOS's, whatever its root says it is): the
+	// generic list would fail on it ("patch at ...: found ..., not ..."), so it gets none.
+	if id != phoneCacheUUID && id != padCacheUUID && patchesByCache[id] == nil {
+		activePatches = nil
+		fmt.Fprintf(os.Stderr, "fwprep: cache %s has no patch list of its own: unpatched\n", id)
+	}
 	if p, ok := patchesByCache[id]; ok {
 		activePatches = p
 		if restoreForGPUByCache[id] {
