@@ -90,8 +90,7 @@ static struct Layer* g_layer;
 // guest marks a frame as the right eye's with kDisplayEyeRight. Until one has come (g_right_seen)
 // the left picture is shown to both eyes, which is NOT stereo: stereo() tells Java which it is.
 static struct Layer* g_layer_r;
-static int g_stereo, g_right_seen, g_eye_w, g_eye_h, g_stereo_placed;
-static AHardwareBuffer* g_right_buf;  // not owned: the right eye's last buffer, for the left-only case
+static int g_stereo, g_right_seen, g_stereo_placed;
 static int g_left, g_top, g_width, g_height;  // the panel's rectangle on the surface
 static int32_t g_transform = ANATIVEWINDOW_TRANSFORM_IDENTITY;
 static int g_shown = 1;                       // the panel is on
