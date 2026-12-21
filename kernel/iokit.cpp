@@ -1092,6 +1092,40 @@ void add_haptics() {
   g_nodes.push_back(std::move(n));
 }
 
+// visionOS (RealityDevice) only: services of the Vision Pro's own drivers that nothing here
+// runs, published under their device-tree nodes so that the daemons which match them by class
+// find something. polarisd's MSGController waits for AppleMSGKext (under the "msg" node);
+// realitycoprocessorloaderd looks for AppleBoraModule (under "bora"). They have no behaviour:
+// what the daemons ask of them is answered as of any service of an unknown class.
+void add_vision_services() {
+  static const char* const kPairs[][2] = {{"msg", "AppleMSGKext"}, {"bora", "AppleBoraModule"}};
+  uint64_t top = 0;
+  for (const Node& n : g_nodes)
+    if (n.id > top) top = n.id;
+  for (const auto& pair : kPairs) {
+    int parent = -1;
+    bool there = false;
+    for (size_t i = 0; i < g_nodes.size(); ++i) {
+      if (g_nodes[i].cls == pair[1]) there = true;
+      if (parent < 0 && g_nodes[i].name == pair[0]) parent = static_cast<int>(i);
+    }
+    if (there || parent < 0) continue;
+    Value cls;
+    cls.t = Value::kString;
+    cls.s = pair[1];
+    Node n;
+    n.name = n.cls = cls.s;
+    n.chain = {cls.s, "IOService", "IORegistryEntry", "OSObject"};
+    n.id = ++top;
+    n.planes = 1;
+    n.props.t = Value::kDict;
+    n.props.dict = {{"IOClass", cls}};
+    n.parent = parent;
+    g_nodes[parent].children.push_back(static_cast<int>(g_nodes.size()));
+    g_nodes.push_back(std::move(n));
+  }
+}
+
 Value make_num(uint64_t n, uint32_t bits = 64) {
   Value v;
   v.t = Value::kNumber;
@@ -1490,6 +1524,7 @@ void load() {
   add_network_stack();
   add_smc();
   add_haptics();
+  add_vision_services();
   add_package_services();  // last: a class of the system's own is never a package's
   ILOG(kLoad, "IOKit registry: %zu nodes", g_nodes.size());
 }
