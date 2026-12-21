@@ -831,45 +831,49 @@ var restoreForGPUByCache = map[string]bool{
 
 // selectCodePatches chooses the patches for the cache in dir, for the calls that follow.
 func selectCodePatches(dir string) {
-	activePatches = nil // those for the iPhone's cache alone only once it is known to be that
-	for _, p := range codePatches {
-		if !p.phone {
-			activePatches = append(activePatches, p)
+	// Nothing until the cache is known: a cache none of the lists was made for (visionOS's) would
+	// fail the generic list ("patch at ...: found ..., not ..."), and must get none, whichever
+	// way it is found out to be one.
+	activePatches = nil
+	cacheNote = "cache not identified"
+	generic := func() {
+		for _, p := range codePatches {
+			if !p.phone {
+				activePatches = append(activePatches, p)
+			}
 		}
 	}
 	replaced.Lock()
 	replaced.uuid, replaced.words = "", map[uint64]uint32{}
 	replaced.Unlock()
-	// visionOS: its cache is laid out as none of the lists' (they are the iPhone's, the watch's and
-	// the Mac's, and fail on a cache they were not made for). It has no list of its own yet: it
-	// boots unpatched, and the rebases and rewrites that prepareCache makes are all it gets.
 	if root := rootAbove(dir); root != "" && isVision(root) {
+		cacheNote = "visionOS root: no patch list of its own, unpatched"
 		return
 	}
 	f, err := os.Open(filepath.Join(dir, "dyld_shared_cache_arm64e"))
 	if err != nil {
+		cacheNote = "no main cache file in " + dir + ": unpatched"
 		return
 	}
 	defer f.Close()
 	uuid := make([]byte, 16)
 	if _, err := f.ReadAt(uuid, 0x58); err != nil {
+		cacheNote = "main cache file unreadable: unpatched"
 		return
 	}
 	id := fmt.Sprintf("%x", uuid)
+	cacheNote = "cache " + id
 	if id == phoneCacheUUID {
 		activePatches = codePatches
 	} else if id == padCacheUUID {
+		generic()
 		for _, p := range codePatches {
 			if p.phone && p.alsoPad {
 				activePatches = append(activePatches, p)
 			}
 		}
-	}
-	// A cache none of the lists was made for (visionOS's, whatever its root says it is): the
-	// generic list would fail on it ("patch at ...: found ..., not ..."), so it gets none.
-	if id != phoneCacheUUID && id != padCacheUUID && patchesByCache[id] == nil {
-		activePatches = nil
-		fmt.Fprintf(os.Stderr, "fwprep: cache %s has no patch list of its own: unpatched\n", id)
+	} else if patchesByCache[id] == nil {
+		cacheNote += ": no patch list of its own, unpatched"
 	}
 	if p, ok := patchesByCache[id]; ok {
 		activePatches = p
@@ -1103,6 +1107,9 @@ func checkCPUCode(path string, p codePatch) error {
 }
 
 var activePatches = codePatches
+
+// cacheNote says what selectCodePatches made of the cache, for the error of a patch that fails.
+var cacheNote string
 
 // applyCodePatches makes the code patches in b. The patches that are not made already
 // are all checked before any is made: one that does not fit (a cache they were not made
@@ -1393,7 +1400,7 @@ func patchCache(dir string) error {
 			_, err := applyCodePatches(b)
 			return err
 		}); err != nil {
-			return fmt.Errorf("%s: %w", filepath.Base(p), err)
+			return fmt.Errorf("%s [%s, %d patches]: %w", filepath.Base(p), cacheNote, len(activePatches), err)
 		}
 	}
 	return saveRestoreFiles(dir)
