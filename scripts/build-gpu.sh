@@ -260,6 +260,17 @@ build_bundle() {
     : > "$W/wire-version-$WIRE"
     codesign --force --sign - "$W"
     echo "built $W"
+    # The Vision Pro's: the iOS bundle's own objects, marked as visionOS's (xros). visionOS's dyld
+    # refuses an image built for another platform ("built for iOS, being loaded in visionOS"), and
+    # Metal then has no device: "Unable to create default system Metal device".
+    local V=$GPU_OUT/bundle-vision/reims-graphics.bundle
+    rm -rf "$V"; mkdir -p "$V"
+    xcrun vtool -set-build-version xros "${XROS_MIN:-27.0}" "${XROS_MIN:-27.0}" -replace \
+        -output "$V/reims-graphics" "$B/reims-graphics"
+    sed -e 's/MacOSX/XROS/' "$SRC/Info.plist" > "$V/Info.plist"
+    : > "$V/wire-version-$WIRE"
+    codesign --force --sign - "$V"
+    echo "built $V"
     # macOS's: reims-vgpu's own guest bundle build (arm64e + arm64 universal, Contents/MacOS layout).
     local M=$GPU_OUT/bundle-mac
     rm -rf "$M"; mkdir -p "$M"

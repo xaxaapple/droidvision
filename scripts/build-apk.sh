@@ -92,6 +92,12 @@ if [ -f build/gpu/host/bin/gpu-host ] && { [ -d build/gpu/bundle/reims-graphics.
     cp -R build/gpu/bundle-watch/reims-graphics.bundle "$O/assets/gpu-watch/"
     GPU_ASSETS="$GPU_ASSETS assets/gpu-watch"
   fi
+  # The Vision Pro's (build-gpu.sh bundle), where it is built.
+  if [ -d build/gpu/bundle-vision/reims-graphics.bundle ]; then
+    mkdir -p "$O/assets/gpu-vision"
+    cp -R build/gpu/bundle-vision/reims-graphics.bundle "$O/assets/gpu-vision/"
+    GPU_ASSETS="$GPU_ASSETS assets/gpu-vision"
+  fi
   # macOS Metal bundle (Contents/MacOS layout), where it is built.
   if [ -d build/gpu/bundle-mac/reims-graphics.bundle ]; then
     mkdir -p "$O/assets/gpu-mac"
