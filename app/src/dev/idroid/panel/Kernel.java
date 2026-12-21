@@ -229,6 +229,11 @@ final class Kernel {
         boolean tweaks = sileo && panelPrefs.getBoolean(SileoBootstrap.TWEAKS_ENABLED + device.model, false);
         if (sileo && !extra.contains("--sileo")) cmd.add("--sileo");
         if (tweaks && !extra.contains("--tweaks")) cmd.add("--tweaks");
+        // visionOS is being brought up: log the IOKit services its daemons ask for and the kernel lacks.
+        if (device == Device.VISION && !extra.contains("--log")) {
+            cmd.add("--log");
+            cmd.add("missing");
+        }
         if (device == Device.MAC) {
             cmd.add("--panel");
             cmd.add(macPanelSpec);
