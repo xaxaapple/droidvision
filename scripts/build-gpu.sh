@@ -265,8 +265,15 @@ build_bundle() {
     # Metal then has no device: "Unable to create default system Metal device".
     local V=$GPU_OUT/bundle-vision/reims-graphics.bundle
     rm -rf "$V"; mkdir -p "$V"
-    xcrun vtool -set-build-version xros "${XROS_MIN:-27.0}" "${XROS_MIN:-27.0}" -replace \
-        -output "$V/reims-graphics" "$B/reims-graphics"
+    # vtool's name for the platform differs between Xcode versions: try the names, then the number (11).
+    local p ok=
+    for p in xros visionos 11; do
+        if xcrun vtool -set-build-version "$p" "${XROS_MIN:-27.0}" "${XROS_MIN:-27.0}" -replace \
+            -output "$V/reims-graphics" "$B/reims-graphics"; then ok=$p; break; fi
+    done
+    [ -n "$ok" ] || { echo "build-gpu.sh: vtool knows no visionOS platform" >&2; return 1; }
+    echo "vision bundle marked with platform $ok"
+    xcrun vtool -show-build "$V/reims-graphics" | head -8
     sed -e 's/MacOSX/XROS/' "$SRC/Info.plist" > "$V/Info.plist"
     : > "$V/wire-version-$WIRE"
     codesign --force --sign - "$V"
