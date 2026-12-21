@@ -1,0 +1,71 @@
+# Pulls a few visionOS files out of the Apple Vision Pro IPSW, to read how visionOS starts.
+# Run by hand: Actions -> "vision-extract" -> Run workflow. The artifact is vision-files.zip.
+# Nothing is installed or built. Only the 12 GB OS image is fetched (by HTTP range, from the IPSW).
+name: vision-extract
+on:
+  workflow_dispatch:
+    inputs:
+      ipsw:
+        description: IPSW URL
+        default: https://updates.cdn-apple.com/2026FallFCS/47477bd7-2863-41db-97fa-7a371356228f/Apple_Vision_Pro_27.2_24N120_Restore.ipsw
+      member:
+        description: OS image inside the IPSW
+        default: 141-17569-165.dmg.aea
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache-dependency-path: tools/fwprep/go.sum
+
+      - name: Tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q patch
+          pip install --quiet remotezip
+          scripts/build-fwprep.sh host
+
+      - name: Big disk
+        run: |
+          sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w
+          df -h /mnt
+
+      - name: Download the OS image from the IPSW
+        run: |
+          cd /mnt/w
+          remotezip -l "${{ inputs.ipsw }}" | grep -E "n301ap|${{ inputs.member }}" || true
+          remotezip "${{ inputs.ipsw }}" "${{ inputs.member }}"
+          ls -l /mnt/w
+
+      - name: Extract the files
+        continue-on-error: true
+        run: |
+          set +e
+          F="$GITHUB_WORKSPACE/build/host/fwprep"
+          IMG="/mnt/w/${{ inputs.member }}"
+          OUT=/mnt/w/out; mkdir -p $OUT
+          $F ls "$IMG" | head -40 > $OUT/root-listing.txt
+          for d in usr/libexec System/Library/LaunchDaemons System/Library/NanoPreferencesSync; do
+            echo "== $d"; $F extract "$IMG" "$OUT/$d" "$d" 2>&1 | tail -3
+          done
+          # plists that name bora / polaris / MSG, and what the two daemons mention
+          grep -rIl -i -e bora -e polaris -e MSGController $OUT/System 2>/dev/null > $OUT/plists-that-mention.txt
+          for b in polarisd realitycoprocessorloaderd; do
+            [ -f "$OUT/usr/libexec/$b" ] && strings -a "$OUT/usr/libexec/$b" > "$OUT/$b.strings.txt"
+          done
+          mkdir -p /mnt/w/ship
+          cp -r $OUT/root-listing.txt $OUT/plists-that-mention.txt $OUT/*.strings.txt /mnt/w/ship/ 2>/dev/null
+          cp $OUT/usr/libexec/polarisd $OUT/usr/libexec/realitycoprocessorloaderd /mnt/w/ship/ 2>/dev/null
+          cp -r $OUT/System/Library/LaunchDaemons /mnt/w/ship/LaunchDaemons 2>/dev/null
+          du -sh /mnt/w/ship; ls /mnt/w/ship
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vision-files
+          path: /mnt/w/ship
+          if-no-files-found: error
