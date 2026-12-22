@@ -576,7 +576,21 @@ func hasAppCryptex(root string) bool {
 	return err == nil
 }
 
+// visionPruned is set by launchdPruneStamp for a visionOS root: the pruning of its launchd cache
+// then also removes visionOnlyDisabled.
+var visionPruned bool
+
+// visionOnlyDisabled are removed on visionOS though they are kept elsewhere. audiomxd never takes
+// the com.apple.audio.AudioSession port there, so backboardd's createSession waits for ever with a
+// lock its main thread needs, and nothing is drawn. Without the job the request fails instead.
+// No sound until the cause is found.
+var visionOnlyDisabled = map[string]bool{"com.apple.audiomxd": true}
+
 func launchdPruneStamp(root string) string {
+	visionPruned = isVision(root)
+	if visionPruned {
+		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-vision1\n"
+	}
 	if !isWatch(root) && !hasAppCryptex(root) {
 		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-noapp\n"
 	}
@@ -787,6 +801,10 @@ func pruneLaunchdDocWith(doc map[string]any, watch, appCryptex bool) {
 				continue
 			}
 			label, _ := job["Label"].(string)
+			if visionPruned && visionOnlyDisabled[label] {
+				delete(lds, key)
+				continue
+			}
 			if launchdCoreKeepLabels[label] || launchdEagerLabels[label] || (watch && watchKeepLabels[label]) {
 				continue
 			}
