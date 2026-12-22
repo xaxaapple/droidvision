@@ -62,6 +62,7 @@ var launchdDisabledLabels = []string{
 	// MSG watchdog"); realitycamerad needs the ISP (VECameraDeviceCreateWithOptions).
 	"com.apple.polarisd",
 	"com.apple.realitycamerad",
+	"com.apple.ve.cvcalibrationd", // camera calibration: a breakpoint (brk) in a loop
 	"com.apple.watchdogd",
 	"com.apple.DumpPanic",
 	"com.apple.dt.remotepairingdeviced",
