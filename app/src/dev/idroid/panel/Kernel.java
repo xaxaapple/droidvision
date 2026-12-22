@@ -235,7 +235,7 @@ final class Kernel {
             cmd.add("load,frames,trap,enter");
             // the traps only of the programs that draw: the log's last lines show where they wait
             cmd.add("--only");
-            cmd.add("SurfBoard,backboardd,audiomxd");
+            cmd.add("SurfBoard,backboardd,audiomxd,launchd");
         }
         if (device == Device.MAC) {
             cmd.add("--panel");
