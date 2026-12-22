@@ -232,10 +232,7 @@ final class Kernel {
         // visionOS is being brought up: log which programs start (a line each) and the display's swaps a second.
         if (device == Device.VISION && !extra.contains("--log")) {
             cmd.add("--log");
-            cmd.add("load,frames,trap,enter");
-            // the traps only of the programs that draw: the log's last lines show where they wait
-            cmd.add("--only");
-            cmd.add("SurfBoard,backboardd,audiomxd,launchd");
+            cmd.add("load,frames");
         }
         if (device == Device.MAC) {
             cmd.add("--panel");
