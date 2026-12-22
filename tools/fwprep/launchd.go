@@ -56,6 +56,12 @@ var launchdDisabledLabels = []string{
 	"com.apple.fairplayd.H2",
 	"com.apple.fairplayd.A2",
 	"com.apple.lskdd",
+
+	// visionOS only (no such jobs elsewhere): daemons of the Vision Pro's own hardware. polarisd
+	// polls AppleMSGKext's watchdog in a loop that never ends and aborts ("Failed to connect to
+	// MSG watchdog"); realitycamerad needs the ISP (VECameraDeviceCreateWithOptions).
+	"com.apple.polarisd",
+	"com.apple.realitycamerad",
 	"com.apple.watchdogd",
 	"com.apple.DumpPanic",
 	"com.apple.dt.remotepairingdeviced",
