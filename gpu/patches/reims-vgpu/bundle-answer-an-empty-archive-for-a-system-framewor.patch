@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 22 Dec 2026 23:32:28 +0300
+Subject: [PATCH] bundle: answer an empty archive for a system framework's
+ unreadable one
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_014VGEuUXhMFsie5MTFPLNkH
+---
+ guest/bundle/src/RgfxBinaryArchive.mm | 36 ++++++++++++++++++++-------
+ 1 file changed, 27 insertions(+), 9 deletions(-)
+
+diff --git a/guest/bundle/src/RgfxBinaryArchive.mm b/guest/bundle/src/RgfxBinaryArchive.mm
+index 09dea613639823c1f735183940fe2a86a2a72b5c..02045418aa52d8ac988123a422745744b3a62ed6 100644
+--- a/guest/bundle/src/RgfxBinaryArchive.mm
++++ b/guest/bundle/src/RgfxBinaryArchive.mm
+@@ -415,28 +415,46 @@ RGFX_LOG_UNRECOGNIZED
+ {
+ 	std::vector<RgfxArchiveSection> sections;
+ 	NSURL *url = descriptor.url;
++	// A system framework's archive holds pipelines built for Apple's GPU. Where it cannot be
++	// read here, answer an empty archive (its pipelines compile from their functions): an
++	// error is fatal to the caller (visionOS: FusedDepth in backboardd asserts "Failed
++	// creating archive").
++	const BOOL system = url.isFileURL && [url.path hasPrefix:@"/System/"];
+ 	if (url != nil) {
+ 		BOOL directory = NO;
+ 		if (!url.isFileURL ||
+ 		    ![[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&directory]) {
+-			if (error)
+-				*error = invalidURL();
+-			return nil;
++			if (!system) {
++				if (error)
++					*error = invalidURL();
++				return nil;
++			}
++			NSLog(@"reims: no binary archive at %@, answering an empty one", url.path);
++			url = nil;
+ 		}
++	}
++	if (url != nil) {
++		BOOL directory = NO;
++		[[NSFileManager defaultManager] fileExistsAtPath:url.path isDirectory:&directory];
+ 		// Of precise lifetime, so -bytes does not park the file's bytes in the caller's
+ 		// autorelease pool (tests/bundle_autorelease_check.py): they go at the end of the call.
+ 		NS_VALID_UNTIL_END_OF_SCOPE NSData *data =
+ 		    directory ? nil : [NSData dataWithContentsOfURL:url];
+-		if (!directory && data == nil) {
++		if (!directory && data == nil && !system) {
+ 			if (error)
+ 				*error = invalidURL();
+ 			return nil;
+ 		}
+-		if (directory || rgfxReadArchiveFile(static_cast<const uint8_t *>(data.bytes), data.length,
+-		                                     sections) == RgfxArchiveFileKind::Invalid) {
+-			if (error)
+-				*error = invalidFormat(url);
+-			return nil;
++		if (directory || data == nil ||
++		    rgfxReadArchiveFile(static_cast<const uint8_t *>(data.bytes), data.length,
++		                        sections) == RgfxArchiveFileKind::Invalid) {
++			if (!system) {
++				if (error)
++					*error = invalidFormat(url);
++				return nil;
++			}
++			NSLog(@"reims: binary archive %@ not readable, answering an empty one", url.path);
++			sections.clear();
+ 		}
+ 	}
+ 	RgfxBinaryArchive *a = [[RgfxBinaryArchive alloc] initWithDevice:device
