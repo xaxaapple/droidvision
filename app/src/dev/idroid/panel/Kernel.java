@@ -232,7 +232,10 @@ final class Kernel {
         // visionOS is being brought up: log which programs start (a line each) and the display's swaps a second.
         if (device == Device.VISION && !extra.contains("--log")) {
             cmd.add("--log");
-            cmd.add("load,frames");
+            cmd.add("load,frames,trap,enter");
+            // the traps of backboardd only: the log's last lines show where it waits
+            cmd.add("--only");
+            cmd.add("backboardd");
         }
         if (device == Device.MAC) {
             cmd.add("--panel");
