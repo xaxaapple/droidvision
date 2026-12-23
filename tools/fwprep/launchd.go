@@ -57,10 +57,8 @@ var launchdDisabledLabels = []string{
 	"com.apple.fairplayd.A2",
 	"com.apple.lskdd",
 
-	// visionOS only (no such jobs elsewhere): daemons of the Vision Pro's own hardware. polarisd
-	// polls AppleMSGKext's watchdog in a loop that never ends and aborts ("Failed to connect to
-	// MSG watchdog"); realitycamerad needs the ISP (VECameraDeviceCreateWithOptions).
-	"com.apple.polarisd",
+	// visionOS only (no such jobs elsewhere): daemons of the Vision Pro's own hardware.
+	// realitycamerad needs the ISP (VECameraDeviceCreateWithOptions).
 	"com.apple.realitycamerad",
 	"com.apple.ve.cvcalibrationd", // camera calibration: a breakpoint (brk) in a loop
 	"com.apple.watchdogd",
@@ -589,7 +587,7 @@ var visionOnlyDisabled = map[string]bool{"com.apple.audiomxd": true}
 func launchdPruneStamp(root string) string {
 	visionPruned = isVision(root)
 	if visionPruned {
-		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-vision1\n"
+		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-vision2\n"
 	}
 	if !isWatch(root) && !hasAppCryptex(root) {
 		return strings.TrimSuffix(launchdPruneVersion, "\n") + "-noapp\n"
