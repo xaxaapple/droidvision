@@ -109,7 +109,10 @@ const Entry kEntries[] = {
     {"kern.secure_kernel", {0}, [] { return i32(1); }},
     // Without a controller bluetoothd would exit on chip boot failure and
     // launchd would restart it forever. In a VM it stays up, idle (#1128).
+    // visionOS: Polaris watches its threads with a watchdog of the R1 (MSGWatchdogCreate), which
+    // is not there; on hardware that ends the process, in a VM it goes on without one.
     {"kern.hv_vmm_present", {0}, [] {
+      if (identity::vision()) return i32(strstr(g_exe_path, "polarisd") || strstr(g_exe_path, "backboardd"));
       return i32(identity::ios() && bluetooth::daemon(g_exe_path) && !bluetooth::socket_path);
     }},
     {"kern.willshutdown", {0}, [] { return i32(0); }},

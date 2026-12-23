@@ -5690,6 +5690,13 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       }
       if (inband_out > 4096) inband_out = 4096;
       scalar_out = std::min(scalar_out, gpulink::kScalars);
+      // visionOS: selector 16 of AppleMSGKext waits, up to the u64 of nanoseconds it is given,
+      // for an event of the display hardware. There is none: answered at once, its caller spins.
+      if (cls == "AppleMSGKext" && selector == 16 && inband.size() == 8) {
+        uint64_t ns;
+        memcpy(&ns, inband.data(), 8);
+        std::this_thread::sleep_for(std::chrono::nanoseconds(std::min<uint64_t>(ns, 1000000000ull)));
+      }
       if (gpu_client) {
         // Serialize the actual GPU reply without first allocating the caller's maximum.
         uint64_t result[gpulink::kScalars] = {};
