@@ -1,0 +1,84 @@
+# Takes out of visionOS's dyld shared cache the libraries backboardd and polarisd wait in, to patch
+# them. Run by hand: Actions -> "vision-dyld" -> Run workflow. The artifact is vision-dyld.
+name: vision-dyld
+on:
+  workflow_dispatch:
+    inputs:
+      ipsw:
+        description: IPSW URL
+        default: https://updates.cdn-apple.com/2026FallFCS/47477bd7-2863-41db-97fa-7a371356228f/Apple_Vision_Pro_27.2_24N120_Restore.ipsw
+      member:
+        description: OS image inside the IPSW
+        default: 141-17569-165.dmg.aea
+      match:
+        description: libraries to take (regular expression over their paths in the cache)
+        default: '/(Polaris[A-Za-z]*|FusedDepth|PolarisGraph[A-Za-z]*|BackBoard[A-Za-z]*|libBoraBooter[^/]*|MSG[A-Za-z]*)(\.framework/|\.dylib)'
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tools/fwprep/go.mod
+          cache-dependency-path: tools/fwprep/go.sum
+
+      - name: Tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q patch
+          pip install --quiet remotezip
+          scripts/build-fwprep.sh host
+          gh release download -R blacktop/ipsw -p 'ipsw_*_linux_x86_64.tar.gz' -O /tmp/ipsw.tgz
+          mkdir -p /tmp/ipsw && tar -xzf /tmp/ipsw.tgz -C /tmp/ipsw
+          /tmp/ipsw/ipsw version
+
+      - name: Download the OS image from the IPSW
+        run: |
+          sudo mkdir -p /mnt/w && sudo chown "$USER" /mnt/w
+          cd /mnt/w
+          remotezip "${{ inputs.ipsw }}" "${{ inputs.member }}"
+          df -h /mnt
+
+      - name: Take out the shared cache
+        run: |
+          F="$GITHUB_WORKSPACE/build/host/fwprep"
+          IMG="/mnt/w/${{ inputs.member }}"
+          $F extract "$IMG" /mnt/w/cache System/Library/Caches/com.apple.dyld | tail -3
+          $F extract "$IMG" /mnt/w/libexec usr/libexec | tail -3
+          rm "$IMG"
+          ls -l /mnt/w/cache
+
+      - name: Take out the libraries
+        env:
+          MATCH: ${{ inputs.match }}
+        run: |
+          set +e
+          I=/tmp/ipsw/ipsw
+          DSC=$(find /mnt/w/cache -name dyld_shared_cache_arm64e | head -1)
+          S=/mnt/w/ship; mkdir -p $S/lib
+          echo "cache: $DSC"; [ -n "$DSC" ] || exit 1
+          $I dyld extract --help > $S/extract-help.txt 2>&1
+          $I dyld info "$DSC" --dylibs > $S/dylibs.txt 2>&1
+          grep -oE '/(System|usr)/[^ )]+' $S/dylibs.txt | sort -u | grep -E "$MATCH" | tee $S/matched.txt
+          while read -r lib; do
+            $I dyld extract "$DSC" "$lib" --output $S/lib --slide --stubs --objc >>$S/extract.log 2>&1 \
+              || $I dyld extract "$DSC" "$lib" --output $S/lib >>$S/extract.log 2>&1
+          done < $S/matched.txt
+          # who the logged addresses belong to (the MSG watchdog loop, and polarisd's abort)
+          for a in 0x25a6f8154 0x25a5ec0ac 0x25ec050b0 0x2bea033f0 0x2bec630b8 0x2bec6291c; do
+            echo "== $a"; $I dyld a2s "$DSC" $a 2>&1 | tail -4
+          done > $S/addresses.txt
+          cp /mnt/w/libexec/backboardd /mnt/w/libexec/polarisd $S/
+          tail -5 $S/extract.log; cat $S/addresses.txt; du -sh $S $S/lib
+          cd $S && zip -qr /mnt/w/vision-dyld.zip .; ls -l /mnt/w/vision-dyld.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vision-dyld
+          path: /mnt/w/ship
+          if-no-files-found: error
